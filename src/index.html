@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'"
+    />
+    <title>PixelWeir · 截图差异工作台</title>
+    <!--css-->
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <div class="brand">
+          <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+            <rect width="36" height="36" fill="#7762ec" rx="10" />
+            <path d="M8 8H16V28H8Z M20 8H28V16H20Z" fill="#fff" />
+            <path d="M20 20H28V28H20Z" fill="#ffb89c" />
+          </svg>
+          PixelWeir
+        </div>
+        <small>VISUAL REGRESSION</small>
+        <div class="push"></div>
+        <button id="demo">载入示例</button><button id="load" class="primary">＋ 导入截图</button>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <h1>截图差异工作台</h1>
+          <p id="description">正在载入离线示例…</p>
+        </div>
+        <div class="row actions">
+          <button id="rules">比较规则</button><button id="json">导出报告</button
+          ><button id="png" class="solid">差异 PNG ↓</button>
+        </div>
+      </div>
+      <div class="grid">
+        <section class="left">
+          <div class="panel board">
+            <div class="toolbar">
+              <div class="switch">
+                <button id="wipe" aria-pressed="true">滑动对比</button><button id="diff">差异图</button
+                ><button id="base">基线 A</button><button id="candidate">候选 B</button>
+              </div>
+              <div class="push"></div>
+              <button id="ignore" aria-pressed="false">▧ 框选忽略</button>
+            </div>
+            <div class="back">
+              <div id="stage" tabindex="0" aria-label="拖动或按左右键移动分隔线">
+                <canvas id="surface"></canvas>
+                <div id="overlays"></div>
+                <div id="divider"><i>↔</i></div>
+                <div id="draft" hidden></div>
+              </div>
+            </div>
+            <div class="status">
+              <b id="modeText"></b>
+              <div class="push"></div>
+              <span id="dims"></span>
+            </div>
+          </div>
+          <div class="panel detail">
+            <div class="row">
+              <h2>局部对照</h2>
+              <small id="bounds"></small>
+              <div class="push"></div>
+              <button id="clear">取消定位</button>
+            </div>
+            <div class="crops">
+              <div><span>基线 A</span><canvas id="cropA"></canvas></div>
+              <div><span>候选 B</span><canvas id="cropB"></canvas></div>
+            </div>
+          </div>
+        </section>
+        <aside class="panel">
+          <div class="row">
+            <h2>差异概览</h2>
+            <div class="push"></div>
+            <span id="summary"></span>
+          </div>
+          <div class="rate"><strong id="percent"></strong><small>差异像素占比</small></div>
+          <div id="track"><i></i></div>
+          <div id="counts"></div>
+          <div class="line"></div>
+          <div class="row">
+            <label for="threshold">通道差异阈值</label>
+            <div class="push"></div>
+            <output id="amount"></output>
+          </div>
+          <input type="range" id="threshold" min="0" max="255" step="1" value="24" />
+          <p>白底合成后，任一 RGB 通道差值大于阈值时计入变化。</p>
+          <div class="line"></div>
+          <div class="row">
+            <h3>忽略区域 <span id="ignoredCount"></span></h3>
+            <div class="push"></div>
+            <button id="reset">清空</button>
+          </div>
+          <div id="areas"></div>
+          <div class="line"></div>
+          <div class="row">
+            <h3>变化区域 <span id="regions"></span></h3>
+            <div class="push"></div>
+            <small>按像素数排序</small>
+          </div>
+          <div id="groups"></div>
+          <p id="limit"></p>
+        </aside>
+      </div>
+      <footer>
+        <span>全部计算在本机完成，图片不会上传。刷新后清空本次数据。</span
+        ><span>八邻域连通　·　坐标起点为左上角 (0, 0)</span>
+      </footer>
+    </main>
+    <dialog id="import">
+      <div class="row">
+        <h2>选择两张 PNG</h2>
+        <div class="push"></div>
+        <button class="close">取消</button>
+      </div>
+      <p>要求尺寸相同，8 位非交错静态 PNG。每张最多 40 MB、840 万像素。载入后会重置阈值和忽略区域。</p>
+      <label>基线 A<input id="a" type="file" accept="image/png,.png" /></label>
+      <label>候选 B<input id="b" type="file" accept="image/png,.png" /></label>
+      <p id="err" role="alert"></p>
+      <button id="compare" class="primary">开始对比</button>
+    </dialog>
+    <dialog id="config">
+      <div class="row">
+        <h2>比较规则</h2>
+        <div class="push"></div>
+        <button class="close">关闭</button>
+      </div>
+      <p>把阈值和忽略区域保存为 JSON，供其他同尺寸截图或 CLI 使用。可在此精确填写像素坐标和宽高。</p>
+      <textarea id="configText" aria-label="比较规则 JSON" spellcheck="false"></textarea>
+      <p id="invalid" role="alert"></p>
+      <div class="row">
+        <button id="downloadRules">下载当前规则 ↓</button>
+        <div class="push"></div>
+        <button id="apply" class="primary">应用输入</button>
+      </div>
+    </dialog>
+    <div role="status" id="notice" hidden></div>
+    <!--app-->
+  </body>
+</html>
